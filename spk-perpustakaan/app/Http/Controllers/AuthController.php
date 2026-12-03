@@ -47,7 +47,7 @@ class AuthController extends Controller
     {
         $data = $request->validate([
             'username' => ['required', 'string', 'alpha_dash', 'min:4', 'max:30', 'unique:users,username'],
-            'email' => ['required', 'string', 'email:rfc,dns', 'max:255', 'unique:users,email'],
+            'email' => ['required', 'string', 'email:rfc', 'max:255', 'unique:users,email'],
             'password' => ['required', 'string', 'min:6', 'confirmed'],
         ], [
             'username.required' => 'Username wajib diisi.',
@@ -55,7 +55,7 @@ class AuthController extends Controller
             'username.min' => 'Username minimal 4 karakter.',
             'username.unique' => 'Username sudah digunakan, pilih username lain.',
             'email.required' => 'Email wajib diisi.',
-            'email.email' => 'Masukkan alamat email asli yang valid dan aktif (contoh: nama@gmail.com).',
+            'email.email' => 'Masukkan format alamat email yang valid (contoh: nama@gmail.com).',
             'email.unique' => 'Email ini sudah pernah dipakai mendaftar di website ini.',
             'password.required' => 'Password wajib diisi.',
             'password.min' => 'Password minimal 6 karakter.',
