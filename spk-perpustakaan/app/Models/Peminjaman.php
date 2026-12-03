@@ -9,10 +9,17 @@ class Peminjaman extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['nama_peminjam', 'kategori_buku_id', 'jumlah_pinjam', 'tanggal_pinjam'];
+    protected $table = 'peminjamen';
 
-    public function kategori()
+    protected $guarded = [];
+
+    public function kategoriBuku()
     {
         return $this->belongsTo(KategoriBuku::class, 'kategori_buku_id');
+    }
+
+    public function user()
+    {
+        return $this->belongsTo(User::class, 'user_id');
     }
 }
