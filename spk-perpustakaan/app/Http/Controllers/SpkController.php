@@ -7,7 +7,6 @@ use App\Models\Peminjaman;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 class SpkController extends Controller
@@ -43,51 +42,47 @@ class SpkController extends Controller
             'tanggal_pinjam' => 'required|date',
         ]);
 
-        $kolomStok = $this->getKolomStok();
-        $kategori = KategoriBuku::findOrFail($request->kategori_buku_id);
-        $stokSaatIni = (int) ($kategori->{$kolomStok} ?? 0);
+        try {
+            $kolomStok = $this->getKolomStok();
+            $kategori = KategoriBuku::findOrFail($request->kategori_buku_id);
+            $stokSaatIni = (int) ($kategori->{$kolomStok} ?? 0);
 
-        if ($request->jumlah_pinjam > $stokSaatIni) {
+            if ($request->jumlah_pinjam > $stokSaatIni) {
+                return redirect()->back()
+                    ->withErrors(['jumlah_pinjam' => "Stok buku kategori {$kategori->nama_kategori} tidak mencukupi (Tersedia: {$stokSaatIni})."])
+                    ->withInput();
+            }
+
+            $kandidatData = [
+                'user_id' => Auth::id(),
+                'nama_peminjam' => $request->nama_peminjam,
+                'no_telp' => $request->no_telp,
+                'instansi' => $request->instansi,
+                'kategori_buku_id' => $request->kategori_buku_id,
+                'jumlah_pinjam' => $request->jumlah_pinjam,
+                'tanggal_pinjam' => $request->tanggal_pinjam,
+                'tanggal_kembali' => date('Y-m-d', strtotime($request->tanggal_pinjam . ' +7 days')),
+                'status' => 'Dipinjam',
+            ];
+
+            $kolomTabel = Schema::getColumnListing('peminjamen');
+            $dataSimpan = array_intersect_key($kandidatData, array_flip($kolomTabel));
+
+            Peminjaman::create($dataSimpan);
+
+            if (Schema::hasColumn('kategori_bukus', 'frekuensi_peminjaman')) {
+                $kategori->increment('frekuensi_peminjaman', $request->jumlah_pinjam);
+            }
+            if ($stokSaatIni >= $request->jumlah_pinjam) {
+                $kategori->decrement($kolomStok, $request->jumlah_pinjam);
+            }
+
+            return redirect()->back()->with('success', 'Formulir peminjaman berhasil dikirim!');
+        } catch (\Throwable $e) {
             return redirect()->back()
-                ->withErrors(['jumlah_pinjam' => "Stok buku kategori {$kategori->nama_kategori} tidak mencukupi (Tersedia: {$stokSaatIni})."])
+                ->withErrors(['error' => 'Gagal menyimpan peminjaman: ' . $e->getMessage()])
                 ->withInput();
         }
-
-        $dataSimpan = [
-            'user_id' => Auth::id(),
-            'nama_peminjam' => $request->nama_peminjam,
-            'no_telp' => $request->no_telp,
-            'instansi' => $request->instansi,
-            'kategori_buku_id' => $request->kategori_buku_id,
-            'jumlah_pinjam' => $request->jumlah_pinjam,
-            'tanggal_pinjam' => $request->tanggal_pinjam,
-        ];
-
-        $columns = DB::select('SHOW COLUMNS FROM peminjamen');
-        foreach ($columns as $col) {
-            $field = $col->Field;
-            if (!array_key_exists($field, $dataSimpan) && !in_array($field, ['id', 'created_at', 'updated_at']) && $col->Null === 'NO' && $col->Default === null) {
-                $type = strtolower($col->Type);
-                if (str_contains($type, 'date')) {
-                    $dataSimpan[$field] = date('Y-m-d', strtotime($request->tanggal_pinjam . ' +7 days'));
-                } elseif (str_contains($type, 'int') || str_contains($type, 'decimal') || str_contains($type, 'float')) {
-                    $dataSimpan[$field] = 0;
-                } else {
-                    $dataSimpan[$field] = '-';
-                }
-            }
-        }
-
-        Peminjaman::create($dataSimpan);
-
-        if (Schema::hasColumn('kategori_bukus', 'frekuensi_peminjaman')) {
-            $kategori->increment('frekuensi_peminjaman', $request->jumlah_pinjam);
-        }
-        if ($stokSaatIni >= $request->jumlah_pinjam) {
-            $kategori->decrement($kolomStok, $request->jumlah_pinjam);
-        }
-
-        return redirect()->back()->with('success', 'Formulir peminjaman berhasil dikirim!');
     }
 
     // ==========================================
